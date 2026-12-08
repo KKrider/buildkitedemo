@@ -1,7 +1,7 @@
 steps:
   - label: ":docker: Build hello"
     key: build
-    if: build.source == "ui"
+    if: build.source == "ui" || (build.source_event == "release" && build.source_action == "created")
     command: go build -o hello/hello ./hello
     plugins:
       - docker#v5.15.0:
@@ -14,7 +14,7 @@ steps:
     soft_fail:
       - exit_status: 1
     env:
-      DEMO_FAIL_TEST: "1"
+      DEMO_FAIL_TEST: "0"
     plugins:
       - tests#v1.3.0:
           test-runner: gotest
@@ -27,6 +27,22 @@ steps:
           volumes:
             - "$$BUILDKITE_TEST_ENGINE_CLIENT_PATH:/usr/local/bin/bktec"
           propagate-environment: true
+
+  - label: ":github: Upload and publish release"
+    if: build.source_event == "release" && build.source_action == "created"
+    depends_on: build
+    command: |
+      set -euo pipefail
+      release_tag="$$(buildkite-agent meta-data get buildkite:webhook | jq -er '.release.tag_name | strings | select(length > 0)')"
+      export GH_TOKEN="$$(buildkite-agent secret get github-release-token)"
+      release_commit="$$(gh api "repos/{owner}/{repo}/commits/$$release_tag" --jq .sha)"
+      test "$$(git rev-parse HEAD)" = "$$release_commit"
+      buildkite-agent artifact download "hello/hello" . --step build
+      gh release upload "$$release_tag" hello/hello
+      release_is_draft="$$(gh release view "$$release_tag" --json isDraft --jq .isDraft)"
+      if [ "$$release_is_draft" = "true" ]; then
+        gh release edit "$$release_tag" --draft=false
+      fi
 
   - block: "Enter your name"
     key: enter-name
