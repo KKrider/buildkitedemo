@@ -11,7 +11,7 @@ steps:
     if: build.source == "ui"
     depends_on: release-input
     agents:
-      queue: kubernetes
+      queue: selfhostedk8s
     image: "moby/buildkit:v0.20.2-rootless"
     plugins:
       - kubernetes:
