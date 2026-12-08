@@ -1,15 +1,36 @@
 steps:
   - label: ":docker: Build hello"
     key: build
+    if: build.source == "ui"
     command: go build -o hello/hello ./hello
     plugins:
-      - docker#v5.13.0:
-          image: "golang:1.23"
+      - docker#v5.15.0:
+          image: "golang:1.27"
     artifact_paths:
       - hello/hello
 
+  - label: ":test_tube: Go tests"
+    command: bktec run
+    soft_fail:
+      - exit_status: 1
+    env:
+      DEMO_FAIL_TEST: "1"
+    plugins:
+      - tests#v1.3.0:
+          test-runner: gotest
+          test-cmd: "go test -json {{packages}}"
+          result-path: gotest-results.jsonl
+          client-os: linux
+      - docker#v5.15.0:
+          image: "golang:1.27"
+          expand-volume-vars: true
+          volumes:
+            - "$$BUILDKITE_TEST_ENGINE_CLIENT_PATH:/usr/local/bin/bktec"
+          propagate-environment: true
+
   - block: "Enter your name"
     key: enter-name
+    if: build.source == "ui"
     depends_on: build
     fields:
       - text: "Name"
@@ -17,6 +38,7 @@ steps:
         required: true
 
   - label: ":wave: Run hello"
+    if: build.source == "ui"
     depends_on: enter-name
     command: |
       buildkite-agent artifact download "hello/hello" . --step build
