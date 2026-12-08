@@ -1,0 +1,39 @@
+steps:
+  - input: "Image release"
+    key: release-input
+    if: build.source == "ui"
+    fields:
+      - text: "Release version tag"
+        key: release-version
+        required: true
+
+  - label: ":docker: Build and push image"
+    if: build.source == "ui"
+    depends_on: release-input
+    agents:
+      queue: kubernetes
+    image: "moby/buildkit:v0.20.2-rootless"
+    plugins:
+      - kubernetes:
+          podSpecPatch:
+            containers:
+              - name: container-0
+                securityContext:
+                  seccompProfile:
+                    type: Unconfined
+    command: |
+      set -eu
+      version="$$(buildkite-agent meta-data get release-version)"
+      printf '%s' "$$version" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$$'
+      registry="buildkitedemo"
+      token="$$(buildkite-agent secret get REGISTRY_WRITE_TOKEN)"
+      export DOCKER_CONFIG="$$(mktemp -d)"
+      trap 'rm -rf "$$DOCKER_CONFIG"' EXIT
+      auth="$$(printf 'buildkite:%s' "$$token" | base64 | tr -d '\n')"
+      printf '{"auths":{"packages.buildkite.com":{"auth":"%s"}}}' "$$auth" > "$$DOCKER_CONFIG/config.json"
+      unset token auth
+      BUILDKITD_FLAGS=--oci-worker-no-process-sandbox buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=. \
+        --local dockerfile=. \
+        --output "type=image,name=packages.buildkite.com/$$BUILDKITE_ORGANIZATION_SLUG/$$registry/hello:$$version,push=true"
