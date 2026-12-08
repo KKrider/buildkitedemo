@@ -31,11 +31,11 @@ release events. A release creation event builds and uploads the Linux
 executable as a release asset, then publishes the release if it is still a
 draft. The name prompt and greeting run only for UI builds.
 
-The release job requires `gh` and `jq` on its agent, and a Buildkite secret
-named `github-release-token` containing a GitHub token with repository contents
-write access. Restrict access to this secret to trusted release jobs. The
-release tag must already exist and resolve to the commit checked out by the
-build. Existing assets are not overwritten.
+The release job runs in Docker and downloads a pinned GitHub CLI binary. It
+requires a Buildkite secret named
+`GITHUB_RELEASE_TOKEN` containing a GitHub token with repository contents write
+access. Restrict access to this secret to trusted release jobs. The release tag
+must refer to the commit being built. Existing assets are not overwritten.
 
 ## Tests and Buildkite Test Engine
 

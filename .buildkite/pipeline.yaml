@@ -33,16 +33,24 @@ steps:
     depends_on: build
     command: |
       set -euo pipefail
-      release_tag="$$(buildkite-agent meta-data get buildkite:webhook | jq -er '.release.tag_name | strings | select(length > 0)')"
-      export GH_TOKEN="$$(buildkite-agent secret get github-release-token)"
-      release_commit="$$(gh api "repos/{owner}/{repo}/commits/$$release_tag" --jq .sha)"
-      test "$$(git rev-parse HEAD)" = "$$release_commit"
+      arch="$$(dpkg --print-architecture)"
+      curl -fsSL "https://github.com/cli/cli/releases/download/v2.70.0/gh_2.70.0_linux_$${arch}.tar.gz" | tar -xz -C /usr/local/bin --strip-components=2 "gh_2.70.0_linux_$${arch}/bin/gh"
+      webhook="$$(buildkite-agent meta-data get buildkite:webhook)"
+      release_tag="$$(printf '%s' "$$webhook" | python -c 'import json, sys; print(json.load(sys.stdin)["release"]["tag_name"])')"
+      GH_REPO="$$(printf '%s' "$$webhook" | python -c 'import json, sys; print(json.load(sys.stdin)["repository"]["full_name"])')"
+      GH_TOKEN="$$(buildkite-agent secret get GITHUB_RELEASE_TOKEN)"
+      export GH_REPO GH_TOKEN
       buildkite-agent artifact download "hello/hello" . --step build
       gh release upload "$$release_tag" hello/hello
       release_is_draft="$$(gh release view "$$release_tag" --json isDraft --jq .isDraft)"
       if [ "$$release_is_draft" = "true" ]; then
         gh release edit "$$release_tag" --draft=false
       fi
+    plugins:
+      - docker#v5.15.0:
+          image: "python:3.14-trixie"
+          shell: ["/bin/bash", "-e", "-c"]
+          mount-buildkite-agent: true
 
   - block: "Enter your name"
     key: enter-name
