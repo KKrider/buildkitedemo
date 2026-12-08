@@ -40,6 +40,10 @@ steps:
         fi
         sleep 2
       done
+      mkdir -p dist
+      wget -O dist/hello "https://github.com/KKrider/buildkitedemo/releases/download/$$version/hello"
+      test -s dist/hello
+      chmod +x dist/hello
       docker build -t "$$image" .
       token="$$(buildkite-agent secret get REGISTRY_WRITE_TOKEN)"
       export DOCKER_CONFIG="$$(mktemp -d)"

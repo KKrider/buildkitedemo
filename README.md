@@ -27,8 +27,9 @@ The above will return 'Hello, John Doe!'
 
 Configure a Buildkite pipeline to upload `.buildkite/k8spipeline.yaml` and use
 the `selfhostedk8s` queue. Start it manually and enter the image version tag when
-prompted. It builds the Git ref selected for the Buildkite build; the entered
-version is the image tag, not a Git checkout selector.
+prompted. The tag must match a published GitHub release in
+`KKrider/buildkitedemo`; the pipeline downloads its `hello` asset and packages it
+into the image.
 
 Create a cluster secret named `REGISTRY_WRITE_TOKEN` with a Buildkite API token
 that has Read Packages and Write Packages access. The image is pushed as
