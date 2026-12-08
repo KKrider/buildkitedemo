@@ -26,19 +26,16 @@ The above will return 'Hello, John Doe!'
 ## Kubernetes image pipeline
 
 Configure a Buildkite pipeline to upload `.buildkite/k8spipeline.yaml` and use
-the `kubernetes` queue. Start it manually and enter the image version tag when
+the `selfhostedk8s` queue. Start it manually and enter the image version tag when
 prompted. It builds the Git ref selected for the Buildkite build; the entered
 version is the image tag, not a Git checkout selector.
 
-Set `REGISTRY_SLUG` to your Buildkite OCI registry slug and create a cluster
-secret named `REGISTRY_WRITE_TOKEN` with a Buildkite API token that has Read
-Packages and Write Packages access. The image is pushed as
-`packages.buildkite.com/<organization>/<registry>/hello:<version>`.
+Create a cluster secret named `REGISTRY_WRITE_TOKEN` with a Buildkite API token
+that has Read Packages and Write Packages access. The image is pushed as
+`packages.buildkite.com/<organization>/buildkitedemo/hello:<version>`.
 
-The Kubernetes cluster must allow rootless BuildKit user namespaces and the
-pipeline's unconfined seccomp profile. Depending on the node configuration,
-AppArmor may also need to be unconfined. The Buildkite Kubernetes agent stack
-must support the step `image` attribute.
+The Kubernetes cluster must allow privileged Docker-in-Docker sidecars. The
+Buildkite Kubernetes agent stack must support the step `image` attribute.
 
 ## GitHub releases
 

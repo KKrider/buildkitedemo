@@ -12,28 +12,38 @@ steps:
     depends_on: release-input
     agents:
       queue: selfhostedk8s
-    image: "moby/buildkit:v0.20.2-rootless"
+    image: "docker:27.5.1-cli"
+    env:
+      DOCKER_HOST: "tcp://localhost:2375"
     plugins:
       - kubernetes:
-          podSpecPatch:
-            containers:
-              - name: container-0
-                securityContext:
-                  seccompProfile:
-                    type: Unconfined
+          sidecars:
+            - image: "docker:27.5.1-dind"
+              command: ["dockerd-entrypoint.sh"]
+              securityContext:
+                privileged: true
+              env:
+                - name: DOCKER_TLS_CERTDIR
+                  value: ""
     command: |
       set -eu
       version="$$(buildkite-agent meta-data get release-version)"
       printf '%s' "$$version" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$$'
       registry="buildkitedemo"
+      image="packages.buildkite.com/$$BUILDKITE_ORGANIZATION_SLUG/$$registry/hello:$$version"
+      attempts=0
+      until docker info >/dev/null 2>&1; do
+        attempts=$$((attempts + 1))
+        if [ "$$attempts" -ge 60 ]; then
+          echo "Docker daemon did not start" >&2
+          exit 1
+        fi
+        sleep 2
+      done
+      docker build -t "$$image" .
       token="$$(buildkite-agent secret get REGISTRY_WRITE_TOKEN)"
       export DOCKER_CONFIG="$$(mktemp -d)"
       trap 'rm -rf "$$DOCKER_CONFIG"' EXIT
-      auth="$$(printf 'buildkite:%s' "$$token" | base64 | tr -d '\n')"
-      printf '{"auths":{"packages.buildkite.com":{"auth":"%s"}}}' "$$auth" > "$$DOCKER_CONFIG/config.json"
-      unset token auth
-      BUILDKITD_FLAGS=--oci-worker-no-process-sandbox buildctl-daemonless.sh build \
-        --frontend dockerfile.v0 \
-        --local context=. \
-        --local dockerfile=. \
-        --output "type=image,name=packages.buildkite.com/$$BUILDKITE_ORGANIZATION_SLUG/$$registry/hello:$$version,push=true"
+      printf '%s' "$$token" | docker login "packages.buildkite.com/$$BUILDKITE_ORGANIZATION_SLUG/$$registry" --username buildkite --password-stdin
+      unset token
+      docker push "$$image"
