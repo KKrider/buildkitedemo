@@ -1,0 +1,25 @@
+steps:
+  - label: ":docker: Build hello"
+    key: build
+    command: go build -o hello/hello ./hello
+    plugins:
+      - docker#v5.13.0:
+          image: "golang:1.23"
+    artifact_paths:
+      - hello/hello
+
+  - block: "Enter your name"
+    key: enter-name
+    depends_on: build
+    fields:
+      - text: "Name"
+        key: name
+        required: true
+
+  - label: ":wave: Run hello"
+    depends_on: enter-name
+    command: |
+      buildkite-agent artifact download "hello/hello" . --step build
+      chmod +x hello/hello
+      name="$$(buildkite-agent meta-data get name)"
+      ./hello/hello "$$name"
